@@ -1,12 +1,19 @@
 import { Router } from "express";
 import { CategoryController } from "../controllers/category.controller.ts";
-const categoryController = new CategoryController();
+import { validate } from "../middlewares/validateData.ts";
+import {
+  categoryPaginationValidator,
+  createCategoryValidator,
+} from "../validators/category.ts";
 
-export class UserRoutes {
-    static get router(): Router {
-        const router = Router();
-        router.get('/', categoryController.getCategory);
-        router.post('/', categoryController.createCategory);
-        return router;
-    }
-}   
+export class CategoryRoutes {
+  static get router(): Router {
+    const router = Router();
+    const categoryController = new CategoryController();
+
+    router.get("/", categoryPaginationValidator, validate, categoryController.getCategories);
+    router.post("/", createCategoryValidator, validate, categoryController.createCategory);
+
+    return router;
+  }
+}

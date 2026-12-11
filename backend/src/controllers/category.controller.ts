@@ -1,36 +1,55 @@
-
-import  type { Request, Response } from "express";
+import type { Request, Response } from "express";
+import { UniqueConstraintError } from "sequelize";
 import { Category } from "../models/index.ts";
 
 export class CategoryController {
-  public async getCategory(req:Request, res: Response) {
-    try {
-      const users = await User.findAll();
-      res.json(users.map(u => UserResponseDTO.create(u)));
-    } catch (error) {
-      console.log(error);
-      res.status(500).json({ message: "internal server error" });
-    }
-  }
-
-
   public async createCategory(req: Request, res: Response) {
     try {
-      const category = await Category.create(req.body);
-      if (!name || !description) {
-        return res.status(400).json({ message: "obligatory field missing" });
-      }
-      if (!name ) {
-        return res.status(409).json({ message: "name already exists" });
-      }
-      res.status(201).json({ message: 
-        data: id,
-        name,
-        description,
-       });
+      const name = String(req.body.name).trim();
+      const description = String(req.body.description).trim();
+
+      const category = await Category.create({ name, description });
+
+      return res.status(201).json({
+        id: category.id,
+        name: category.name,
+        description: category.description,
+      });
     } catch (error) {
-      res.status(500).json({ message: "internal server error" });
+      if (error instanceof UniqueConstraintError) {
+        return res.status(409).json({ message: "category already exists" });
+      }
+      console.log("internal server error" + error);
+      return res.status(500).json({ message: "internal server error" });
     }
   }
 
+  public async getCategories(req: Request, res: Response) {
+    try {
+      const page = req.query.page ? Number(req.query.page) : 1;
+      const limit = req.query.limit ? Number(req.query.limit) : 10;
+      const offset = (page - 1) * limit;
+
+      const { rows, count } = await Category.findAndCountAll({
+        attributes: ["id", "name", "description"],
+        order: [["id", "ASC"]],
+        limit,
+        offset,
+      });
+
+      const total = count;
+      const totalPages = total === 0 ? 0 : Math.ceil(total / limit);
+
+      return res.status(200).json({
+        categories: rows,
+        page,
+        limit,
+        total,
+        totalPages,
+      });
+    } catch (error) {
+      console.log("internal server error" + error);
+      return res.status(500).json({ message: "internal server error" });
+    }
+  }
 }
